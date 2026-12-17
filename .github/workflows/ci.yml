@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux GCC,        os: ubuntu-latest,  cxx: g++,     flags: "" }
+          - { name: Linux Clang,      os: ubuntu-latest,  cxx: clang++, flags: "" }
+          - { name: Linux ASan+UBSan, os: ubuntu-latest,  cxx: clang++, flags: "-DPHYS_SANITIZERS=ON" }
+          - { name: Windows MSVC,     os: windows-latest, cxx: "",      flags: "" }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        shell: bash
+        run: |
+          if [ -n "${{ matrix.cxx }}" ]; then export CXX=${{ matrix.cxx }}; fi
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug \
+            -DPHYS_BUILD_DEMO=OFF -DPHYS_WARNINGS_AS_ERRORS=ON ${{ matrix.flags }}
+
+      - name: Build
+        run: cmake --build build --config Debug --parallel
+
+      - name: Test
+        run: ctest --test-dir build -C Debug --output-on-failure
