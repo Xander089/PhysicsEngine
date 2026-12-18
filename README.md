@@ -13,7 +13,7 @@ demo/      raylib debug-drawing app
 ## Build
 
 ```bash
-cmake -S . -B build
+cmake -S . -B build -DPHYS_BUILD_DEMO=OFF
 cmake --build build -j
 ctest --test-dir build --output-on-failure
 ./build/demo/phys_demo
