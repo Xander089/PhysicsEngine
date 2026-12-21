@@ -2,6 +2,7 @@
 
 #include "phys/version.hpp"
 #include "phys/math/vec3.hpp"
+#include "phys/math/mat3.hpp"
 
 TEST_CASE("Library reports its version", "[version]") {
     const auto v = phys::version();
