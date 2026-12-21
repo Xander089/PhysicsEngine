@@ -45,45 +45,44 @@ namespace phys
             return Mat3{A, B, C};
         }
 
-        static constexpr Mat3 Skew(const Vec3& V)
+        static constexpr Mat3 Skew(const Vec3 &V)
         {
             auto a = Vec3{0, V.z, -V.y};
             auto b = Vec3{-V.z, 0, V.x};
             auto c = Vec3{V.y, -V.x, 0};
-            
+
             return Mat3{a, b, c};
         }
 
-        constexpr Real Det() const{ return Dot(cols[0], Cross(cols[1], cols[2])); }
+        constexpr Real Det() const { return Dot(cols[0], Cross(cols[1], cols[2])); }
 
+        constexpr Mat3 Transposed() const
+        {
 
-        constexpr Mat3 Transposed() const{
-            
             auto a = Vec3{cols[0].x, cols[1].x, cols[2].x};
             auto b = Vec3{cols[0].y, cols[1].y, cols[2].y};
             auto c = Vec3{cols[0].z, cols[1].z, cols[2].z};
 
-            return Mat3{a,b,c};
+            return Mat3{a, b, c};
         }
 
-        private:
-
-        constexpr bool Singular(Real det) const { 
+    private:
+        constexpr bool Singular(Real det) const
+        {
             auto detSq = det * det;
             auto toleranceSq = phys::kTolerance * phys::kTolerance;
-            return detSq <= toleranceSq * cols[0].LenSq() * cols[1].LenSq() * cols[2].LenSq(); 
+            return detSq <= toleranceSq * cols[0].LenSq() * cols[1].LenSq() * cols[2].LenSq();
         }
 
-        public:
+    public:
+        constexpr bool Singular() const { return Singular(Det()); }
 
-        constexpr bool Singular() const {  return Singular(Det()); }
+        constexpr Mat3 Inv() const
+        {
 
-        
-        constexpr Mat3 Inv() const{
-            
             auto c1_cross_c2 = Cross(cols[1], cols[2]);
             auto det = Dot(cols[0], c1_cross_c2);
-            
+
             assert(!Singular(det));
             auto reciprocalDet = Real(1) / det;
             auto row0 = c1_cross_c2 * reciprocalDet;
@@ -95,7 +94,6 @@ namespace phys
                 Vec3{row0.y, row1.y, row2.y},
                 Vec3{row0.z, row1.z, row2.z},
             };
-
         }
     };
 
@@ -112,45 +110,41 @@ namespace phys
     constexpr Mat3 operator+(const Mat3 &A, const Mat3 &B)
     {
         return Mat3{
-            A.cols[0] + B.cols[0], 
-            A.cols[1] + B.cols[1], 
-            A.cols[2] + B.cols[2]
-        };
+            A.cols[0] + B.cols[0],
+            A.cols[1] + B.cols[1],
+            A.cols[2] + B.cols[2]};
     }
 
     constexpr Mat3 operator-(const Mat3 &A, const Mat3 &B)
     {
         return Mat3{
-            A.cols[0] - B.cols[0], 
-            A.cols[1] - B.cols[1], 
-            A.cols[2] - B.cols[2]
-        };
+            A.cols[0] - B.cols[0],
+            A.cols[1] - B.cols[1],
+            A.cols[2] - B.cols[2]};
     }
 
     constexpr Mat3 operator*(Real value, const Mat3 &A)
     {
         return Mat3{
-            A.cols[0] * value, 
-            A.cols[1] * value, 
-            A.cols[2] * value
-        };
+            A.cols[0] * value,
+            A.cols[1] * value,
+            A.cols[2] * value};
     }
 
     constexpr Mat3 operator*(const Mat3 &A, Real value)
     {
-        return  value * A;
+        return value * A;
     }
 
     constexpr Mat3 operator/(const Mat3 &A, Real value)
     {
-        
+
         assert(value != 0.0);
-        
+
         return Mat3{
-            A.cols[0] / value, 
-            A.cols[1] / value, 
-            A.cols[2] / value
-        };
+            A.cols[0] / value,
+            A.cols[1] / value,
+            A.cols[2] / value};
     }
 
 }

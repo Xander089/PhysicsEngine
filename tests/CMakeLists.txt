@@ -8,6 +8,8 @@ FetchContent_MakeAvailable(Catch2)
 
 add_executable(phys_tests
     test_version.cpp
+    math/test_vec3.cpp
+    math/test_mat3.cpp
 )
 target_link_libraries(phys_tests PRIVATE phys::phys Catch2::Catch2WithMain)
 phys_set_project_options(phys_tests)
