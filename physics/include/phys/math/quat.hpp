@@ -2,6 +2,8 @@
 
 #include "real.hpp"
 #include "mat3.hpp"
+#include <cmath>
+#include <cassert>
 
 namespace phys
 {
@@ -13,6 +15,15 @@ namespace phys
         Real x{0};
         Real y{0};
         Real z{0};
+
+        constexpr Real LenSq() const {return w * w + x * x + y * y + z * z;};
+        
+        Real Len() const{return std::sqrt(LenSq());};
+        
+        Quat Normalized() const {
+            auto len = Len();
+            return {w / len, x / len, y / len, z / len};
+        }
 
         constexpr Quat Conjugate() const { return Quat{w, -x, -y, -z}; }
 
@@ -43,6 +54,19 @@ namespace phys
 
             return Mat3{a, b, c};
         }
+        
+        static constexpr Quat FromAxisAngle(const Vec3& axis, Real angle) {
+            auto normAxis = axis.Normalized();
+            auto halfAngle = angle * static_cast<Real>(0.5);
+            auto sn = std::sin(halfAngle);
+            auto cs = std::cos(halfAngle);
+            return Quat{
+                cs,
+                normAxis.x * sn,
+                normAxis.y * sn,
+                normAxis.z * sn,
+            };
+        } 
     };
 
     constexpr Quat operator*(const Quat &A, const Quat &B)
@@ -52,5 +76,18 @@ namespace phys
             A.w * B.x + A.x * B.w + A.y * B.z - A.z * B.y,
             A.w * B.y - A.x * B.z + A.y * B.w + A.z * B.x,
             A.w * B.z + A.x * B.y - A.y * B.x + A.z * B.w};
+    }
+
+    constexpr Quat operator/(const Quat& Q, Real value){
+        
+        auto zero = static_cast<Real>(0);
+        assert(value != zero);
+
+        return Quat{
+            Q.w / value,
+            Q.x / value,
+            Q.y / value,
+            Q.z / value
+        };
     }
 }

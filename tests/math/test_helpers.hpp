@@ -6,6 +6,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include "phys/math/mat3.hpp"
+#include "phys/math/quat.hpp"
 #include "phys/math/real.hpp"
 #include "phys/math/vec3.hpp"
 
@@ -31,6 +32,13 @@ namespace phys::test {
         for (std::size_t i = 0; i < 3; ++i) {
             CheckNear(actual.cols[i], expected.cols[i], tol);
         }
+    }
+
+    inline void CheckNear(const Quat& actual, const Quat& expected, Real tol = Real(1e-12)) {
+        CHECK_THAT(actual.w, Catch::Matchers::WithinAbs(expected.w, tol));
+        CHECK_THAT(actual.x, Catch::Matchers::WithinAbs(expected.x, tol));
+        CHECK_THAT(actual.y, Catch::Matchers::WithinAbs(expected.y, tol));
+        CHECK_THAT(actual.z, Catch::Matchers::WithinAbs(expected.z, tol));
     }
 
     // Non-symmetric test matrix (stored by columns). As rows it reads:
