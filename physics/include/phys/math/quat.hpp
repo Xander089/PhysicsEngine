@@ -25,6 +25,8 @@ namespace phys
             return {w / len, x / len, y / len, z / len};
         }
 
+        static constexpr Quat Identity(){ return Quat{1, 0, 0, 0};}
+
         constexpr Quat Conjugate() const { return Quat{w, -x, -y, -z}; }
 
         // 1−(2y2 +2z2) 2xy +2zw 2xz − 2yw
@@ -66,7 +68,21 @@ namespace phys
                 normAxis.y * sn,
                 normAxis.z * sn,
             };
-        } 
+        }
+        
+        
+        constexpr Vec3 Rotate(const Vec3& V) const {
+            auto u = Vec3{x ,y, z};
+            auto t = Real(2) * Cross(u, V);
+
+            // V' = V + 2w(u x V) + 2u x (u x V)
+            // V' = V + w * [2*(u x V)] + u x [2*(u x V)]
+            return V + w * t + Cross(u, t);
+        }
+
+        constexpr Vec3 InvRotate(const Vec3& V) const{
+            return Conjugate().Rotate(V);
+        }
     };
 
     constexpr Quat operator*(const Quat &A, const Quat &B)
