@@ -9,6 +9,7 @@
 #include "phys/math/quat.hpp"
 #include "phys/math/real.hpp"
 #include "phys/math/vec3.hpp"
+#include "phys/math/transform.hpp"
 
 #include <cstddef>
 
