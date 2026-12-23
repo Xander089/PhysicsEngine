@@ -16,6 +16,22 @@ namespace phys
         Real y{0};
         Real z{0};
 
+        constexpr Quat& operator+=(const Quat& other){
+            w += other.w; 
+            x += other.x; 
+            y += other.y; 
+            z += other.z;
+            return *this;
+        }
+
+        constexpr Quat& operator*=(const Real value){
+            w *= value; 
+            x *= value; 
+            y *= value; 
+            z *= value;
+            return *this;
+        }
+
         constexpr Real LenSq() const {return w * w + x * x + y * y + z * z;};
         
         Real Len() const{return std::sqrt(LenSq());};
@@ -54,10 +70,10 @@ namespace phys
                 two * (y * z - x * w),
                 one - two * (x * x + y * y)};
 
-            return Mat3{a, b, c};
+            return Mat3::FromColumns(a, b, c);
         }
         
-        static constexpr Quat FromAxisAngle(const Vec3& axis, Real angle) {
+        static inline Quat FromAxisAngle(const Vec3& axis, Real angle) {
             auto normAxis = axis.Normalized();
             auto halfAngle = angle * static_cast<Real>(0.5);
             auto sn = std::sin(halfAngle);
@@ -94,6 +110,16 @@ namespace phys
             A.w * B.z + A.x * B.y - A.y * B.x + A.z * B.w};
     }
 
+    constexpr Quat operator+(const Quat &A, const Quat &B)
+    {
+        return Quat{
+            A.w + B.w,
+            A.x + B.x,
+            A.y + B.y,
+            A.z + B.z
+        };
+    }
+
     constexpr Quat operator/(const Quat& Q, Real value){
         
         auto zero = static_cast<Real>(0);
@@ -106,4 +132,40 @@ namespace phys
             Q.z / value
         };
     }
+
+    constexpr Quat operator*(const Quat& Q, Real value){
+        return Quat{
+            Q.w * value,
+            Q.x * value,
+            Q.y * value,
+            Q.z * value
+        };
+    }
+    
+    constexpr Quat operator*(Real value, const Quat& Q){
+        return Q * value;
+    }
+
+    
+    inline void Integrate(Quat& Theta, const Vec3& Omega, Real dt){
+        // theta' = theta + dt/2 * w * theta 
+        auto W = Quat{0, Omega.x, Omega.y, Omega.z,};
+        Theta+= (Real(0.5) * dt) * W * Theta;
+        Theta = Theta.Normalized();
+    }
+
+    constexpr Real Dot(const Quat& A, const Quat& B){
+        return A.w * B.w + A.x * B.x + A.y * B.y + A.z * B.z;
+    }
+
+    inline Quat NLerp(
+        Quat& previous, 
+        Quat& current, 
+        Real alpha){
+
+        Real sign = (Dot(current, previous) < Real(0)) ? Real(-1) : Real(1);
+        Quat state = current * (sign * alpha) + previous * (Real(1) - alpha);
+        return state.Normalized();
+    }
+
 }

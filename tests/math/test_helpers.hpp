@@ -34,6 +34,10 @@ namespace phys::test {
         }
     }
 
+    inline bool Equal(const Quat& a, const Quat& b) {
+        return a.w == b.w && a.x == b.x && a.y == b.y && a.z == b.z;
+    }
+
     inline void CheckNear(const Quat& actual, const Quat& expected, Real tol = Real(1e-12)) {
         CHECK_THAT(actual.w, Catch::Matchers::WithinAbs(expected.w, tol));
         CHECK_THAT(actual.x, Catch::Matchers::WithinAbs(expected.x, tol));
