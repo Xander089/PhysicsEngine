@@ -13,6 +13,7 @@ add_executable(phys_tests
     math/test_quat.cpp
     math/test_transform.cpp
     dynamics/test_rigid_body.cpp
+    dynamics/test_inertia.cpp
 )
 target_link_libraries(phys_tests PRIVATE phys::phys Catch2::Catch2WithMain)
 phys_set_project_options(phys_tests)
