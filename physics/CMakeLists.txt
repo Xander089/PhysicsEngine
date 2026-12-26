@@ -1,5 +1,6 @@
 add_library(phys
     src/version.cpp
+    src/rigid_body.cpp
 )
 add_library(phys::phys ALIAS phys)
 

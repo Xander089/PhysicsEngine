@@ -18,6 +18,8 @@ namespace phys
             auto l = Len();
             return {x / l, y / l, z / l};
         }
+        
+        static constexpr Vec3 Zero() { return Vec3{}; };
 
         constexpr Vec3 operator-() const { return {-x, -y, -z}; }
 
@@ -59,6 +61,10 @@ namespace phys
         Real y{0};
         Real z{0};
     };
+
+    constexpr bool operator==(Vec3 A, Vec3 B){
+        return A.x == B.x && A.y == B.y && A.z == B.z;
+    }
 
     constexpr Vec3 operator+(Vec3 A, Vec3 B) { return {A.x + B.x, A.y + B.y, A.z + B.z}; }
     constexpr Vec3 operator-(Vec3 A, Vec3 B) { return {A.x - B.x, A.y - B.y, A.z - B.z}; }
