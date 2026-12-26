@@ -3,6 +3,9 @@
 #include <string>
 
 #include "phys/version.hpp"
+#include "phys/dynamics/world.hpp"
+
+using namespace phys;
 
 int main() {
     InitWindow(1280, 720, "phys demo");
@@ -18,6 +21,12 @@ int main() {
     const std::string title = "phys " + std::string(phys::versionString());
 
     while (!WindowShouldClose()) {
+
+        Real frameTime = static_cast<Real>(GetFrameTime()); 
+        if ( frameTime > 0.25 ) frameTime = 0.25;
+
+
+        // render
         UpdateCamera(&camera, CAMERA_ORBITAL);
 
         BeginDrawing();
