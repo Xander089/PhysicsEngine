@@ -14,6 +14,7 @@ namespace phys {
         // Inertia
         Real invMass{0};
         Mat3 invInertiaTensorLocal{};
+        Mat3 inertiaTensorLocal{};
         Mat3 invInertiaTensorWorld{};
 
         // Accumulators
@@ -39,4 +40,7 @@ namespace phys {
         Vec3 VelocityAtPoint(const Vec3 &pointWorld) const;  // v + ω × r
         void UpdateInertiaWorld(); 
     };
+
+    void IntegrateVelocities(RigidBody &b, const Vec3 &gravity, Real dt);
+    void IntegratePositions(RigidBody &b, Real dt);
 }
