@@ -29,7 +29,8 @@ namespace phys
         const Vec3 &Gravity() const {return gravity;}
 
         // simulation
-        void IntegrationStep(Real dt);        // un singolo passo
+        void IntegrationStepPos(Real dt);        // un singolo passo
+        void IntegrationStepVel(Real dt);        // un singolo passo
         Real Update(Real frameDt); // accumulatore a passo fisso, ritorna alpha in [0,1)
 
         // rendering

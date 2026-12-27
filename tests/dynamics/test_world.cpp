@@ -73,13 +73,19 @@ TEST_CASE("World Update runs the expected number of steps", "[dynamics][world]")
 
     SECTION("whole steps are simulated, the fraction becomes alpha") {
         CHECK_THAT(updated.Update(Real(3.5) * dt), WithinAbs(0.5, 1e-12));
-        for (int i = 0; i < 3; ++i) stepped.IntegrationStep(dt);
+        for (int i = 0; i < 3; ++i){
+            stepped.IntegrationStepVel(dt);
+            stepped.IntegrationStepPos(dt);
+        } 
         CheckSameState(updated.Body(a), stepped.Body(b));
     }
 
     SECTION("at most 8 steps per call") {
         updated.Update(Real(100.5) * dt);
-        for (int i = 0; i < 8; ++i) stepped.IntegrationStep(dt);
+        for (int i = 0; i < 8; ++i) {
+            stepped.IntegrationStepVel(dt);
+            stepped.IntegrationStepPos(dt);
+        }
         CheckSameState(updated.Body(a), stepped.Body(b));
     }
 }
@@ -119,9 +125,11 @@ TEST_CASE("World InterpolatedTransform interpolates the position", "[dynamics][w
     const BodyId id = world.CreateBody(MovingBox());
 
     // Two steps, so that the previous state is not just the initial one.
-    world.IntegrationStep(dt);
+    world.IntegrationStepVel(dt);
+    world.IntegrationStepPos(dt);
     const Vec3 previous = world.Body(id).transform.pos;
-    world.IntegrationStep(dt);
+    world.IntegrationStepVel(dt);
+    world.IntegrationStepPos(dt);
     const Vec3 current = world.Body(id).transform.pos;
 
     CheckNear(world.InterpolatedTransform(id, 0).pos, previous);

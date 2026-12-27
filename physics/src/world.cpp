@@ -39,13 +39,17 @@ void World::SetGravity(const Vec3 &g)
     gravity = g;
 }
 
-void World::IntegrationStep(Real dt)
+void World::IntegrationStepPos(Real dt)
+{
+    for(auto& rb : rigidBodies_) IntegratePositions(rb, dt);
+}
+
+void World::IntegrationStepVel(Real dt)
 {
     for(std::size_t i = 0; i < BodyCount(); i++){
         auto& rb = rigidBodies_[i];
         prevState_[i] = rb.transform;
         IntegrateVelocities(rb, gravity, dt);
-        IntegratePositions(rb, dt);
     }
 }
 
@@ -57,7 +61,8 @@ Real World::Update(Real frameDt)
     while (accumulator_ >= fixedDt 
         && ++iterationSteps <= maxSubSteps) // to avoid spiral of death
     {
-            IntegrationStep(fixedDt);
+            IntegrationStepVel(fixedDt);
+            IntegrationStepPos(fixedDt);
             accumulator_ -= fixedDt;
     }
     
