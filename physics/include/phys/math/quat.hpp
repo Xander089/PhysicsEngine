@@ -159,8 +159,8 @@ namespace phys
     }
 
     inline Quat NLerp(
-        Quat& previous, 
-        Quat& current, 
+        const Quat& previous, 
+        const Quat& current, 
         Real alpha){
 
         Real sign = (Dot(current, previous) < Real(0)) ? Real(-1) : Real(1);

@@ -15,6 +15,7 @@ add_executable(phys_tests
     dynamics/test_rigid_body.cpp
     dynamics/test_inertia.cpp
     dynamics/test_integration.cpp
+    dynamics/test_world.cpp
 )
 target_link_libraries(phys_tests PRIVATE phys::phys Catch2::Catch2WithMain)
 phys_set_project_options(phys_tests)

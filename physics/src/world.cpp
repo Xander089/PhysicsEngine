@@ -1,5 +1,8 @@
 #include "phys/dynamics/world.hpp"
 
+#include <cassert>
+#include <cmath>
+
 using namespace phys;
 
 World::World(
@@ -58,7 +61,21 @@ Real World::Update(Real frameDt)
             accumulator_ -= fixedDt;
     }
     
+    // limits accumlator to its remainder with fixedDt so that alpha stays in [0,1).
+    if (accumulator_ >= fixedDt)
+        accumulator_ = std::fmod(accumulator_, fixedDt);
+
     Real alpha = accumulator_ / fixedDt;
     return alpha;
 
+}
+
+Transform World::InterpolatedTransform(BodyId id, Real alpha) const
+{
+    assert(id < BodyCount());
+    Real complement = Real(1) - alpha;
+    Transform t;
+    t.pos = rigidBodies_[id].transform.pos * alpha + prevState_[id].pos * complement;
+    t.rot = NLerp(prevState_[id].rot, rigidBodies_[id].transform.rot, alpha);
+    return t;
 }

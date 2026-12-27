@@ -33,7 +33,7 @@ namespace phys
         Real Update(Real frameDt); // accumulatore a passo fisso, ritorna alpha in [0,1)
 
         // rendering
-        //Transform InterpolatedTransform(BodyId id, Real alpha) const;
+        Transform InterpolatedTransform(BodyId id, Real alpha) const;
 
     private:
         
