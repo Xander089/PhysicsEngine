@@ -1,10 +1,14 @@
 #pragma once
 
 #include "phys/math/transform.hpp"
+#include "phys/collision/collision.hpp"
 
 namespace phys {
 
     struct RigidBody{
+
+        // Collision
+        Collider collider;
         
         // Cinematic state
         Transform transform;

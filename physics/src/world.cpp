@@ -84,3 +84,12 @@ Transform World::InterpolatedTransform(BodyId id, Real alpha) const
     t.rot = NLerp(prevState_[id].rot, rigidBodies_[id].transform.rot, alpha);
     return t;
 }
+
+void phys::World::ResolveContacts()
+{
+    // 1. Broadphase: coarse collision detection
+    
+    // 2. Narrowphase: find actual collisions and generate contacts
+
+    // 3. Resolve collisions
+}

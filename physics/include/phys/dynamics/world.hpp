@@ -36,6 +36,8 @@ namespace phys
         // rendering
         Transform InterpolatedTransform(BodyId id, Real alpha) const;
 
+        // collision detection
+        void ResolveContacts();
     private:
         
         // world settings
