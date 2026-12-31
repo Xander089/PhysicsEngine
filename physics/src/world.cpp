@@ -1,4 +1,5 @@
 #include "phys/dynamics/world.hpp"
+#include "phys/collision/collision.hpp"
 
 #include <cassert>
 #include <cmath>
@@ -88,8 +89,27 @@ Transform World::InterpolatedTransform(BodyId id, Real alpha) const
 void phys::World::ResolveContacts()
 {
     // 1. Broadphase: coarse collision detection
-    
-    // 2. Narrowphase: find actual collisions and generate contacts
+    for(std::size_t i = 0; i < BodyCount(); i++){
+        
+        RigidBody& A = rigidBodies_[i];
+        auto A_AABB = ComputeAabb(A.collider, A.transform);
+        
+        for(std::size_t j = 0; j < BodyCount(); j++){
+            
+            RigidBody& B = rigidBodies_[j];
+            auto B_AABB = ComputeAabb(B.collider, B.transform);
+            if(Overlaps(A_AABB, B_AABB)){
+                
+                // 2. Narrowphase: find actual collisions and generate contacts
+                
+                //SAT (separating axys theorem)
+                
+                // 3. Resolve collisions
+            }
+        
+        }
 
-    // 3. Resolve collisions
+    }
+
+    
 }

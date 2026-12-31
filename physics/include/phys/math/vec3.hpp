@@ -2,6 +2,7 @@
 
 #include "real.hpp"
 #include <cmath>
+#include <cstdint>
 
 namespace phys
 {
@@ -56,6 +57,8 @@ namespace phys
 
             return *this;
         }
+        
+        constexpr Real operator[](std::size_t i) const { return i == 0 ? x : i == 1 ? y : z; }
 
         Real x{0};
         Real y{0};
