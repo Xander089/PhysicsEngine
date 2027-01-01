@@ -115,7 +115,7 @@ namespace phys
         Real penetration; // >= 0
     };
 
-    struct Manifold
+    struct ContactData
     {
         Vec3 normal; // aligned along A --> B
         std::array<Contact, 8> contacts{};
@@ -160,22 +160,21 @@ namespace phys
 
     /* Projects a box objext onto a specified axis */
     inline Real ProjectedRadius(
-        const Mat3 &R,
-        const Collider &C,
-        const Vec3 &N)
+        const Mat3 &rotMatrix,
+        const Vec3 &half,
+        const Vec3 &n)
     {
-        // Dot(rotation axis, n) is the cosin between the 2 axes
-        return C.halfExtents.x * std::abs(Dot(R.cols[0], N)) +
-               C.halfExtents.y * std::abs(Dot(R.cols[1], N)) +
-               C.halfExtents.z * std::abs(Dot(R.cols[2], N));
+        return half.x * std::abs(Dot(rotMatrix.cols[0], n)) +
+               half.y * std::abs(Dot(rotMatrix.cols[1], n)) +
+               half.z * std::abs(Dot(rotMatrix.cols[2], n));
     }
 
-    // Ritorna false se l'asse separa i due box.
-    constexpr bool Test(
+    // returns true when the axis separates the two objects
+    constexpr bool AreAxisSeparated(
         const Mat3 &aRot,
         const Mat3 &bRot,
-        const Collider &aColl,
-        const Collider &bColl,
+        const Vec3 &aHalf,
+        const Vec3 &bHalf,
         Vec3 axis,
         Vec3 offset,
         AxisKind kind,
@@ -184,30 +183,50 @@ namespace phys
     {
         auto len2 = axis.LenSq();
         if (len2 < Real(1e-6f))
-            return true; // parallel edges: skip
+            return false; // parallel edges: skip
 
-        axis = axis * (Real(1.0) / std::sqrt(len2));
-        const Real dist = Dot(offset, axis);
-        Real aProjRadius = ProjectedRadius(aRot, aColl, axis);
-        Real bProjRadius = ProjectedRadius(bRot, bColl, axis);
-        const Real pn = aProjRadius + bProjRadius - std::abs(dist);
+        axis = axis / axis.Len();
+        const Real centersProj = Dot(offset, axis);
+        Real aProjRadius = ProjectedRadius(aRot, aHalf, axis);
+        Real bProjRadius = ProjectedRadius(bRot, bHalf, axis);
+        const Real pn = aProjRadius + bProjRadius - std::abs(centersProj);
 
         if (pn < Real(0.0))
         {
-            return false;
+            return true;
         }
+        // best.penetration is initialized as the max floating number
         if (pn < best.penetration)
         {
-            best = {dist < Real(0.0) ? -axis : axis, pn, kind, i, j};
+            Vec3 normal = centersProj < Real(0.0) ? -axis : axis;
+            best = {normal, pn, kind, i, j};
         }
-        return true;
+        return false;
+    }
+
+    // Bias: if all share the same penetration, then faceA > faceB > edge
+    // This avoids contact type changes from one frame to another (jitter)
+    constexpr SatResult BestFit(
+        const SatResult& faceA,
+        const SatResult& faceB,
+        const SatResult& edge
+    ){
+        constexpr Real kRel = Real(0.95);
+        constexpr Real kAbs = Real(0.001); // kAbs (meters)
+        SatResult best = faceA;
+        if (faceB.penetration < kRel * best.penetration - kAbs)
+            best = faceB;
+        if (edge.penetration < kRel * best.penetration - kAbs)
+            best = edge;
+        
+        return best;
     }
 
     constexpr bool Sat(
         const Transform &aTr,
         const Transform &bTr,
-        const Collider &aColl,
-        const Collider &bColl,
+        const Vec3 &aHalf,
+        const Vec3 &bHalf,
         const Mat3 &aRot,
         const Mat3 &bRot,
         SatResult &best)
@@ -219,50 +238,43 @@ namespace phys
         SatResult edge;
 
         // SAT
+        // A axes: 3 checks
         for (std::size_t i = 0; i < 3; ++i)
         {
-            if (!Test(aRot, bRot, aColl, bColl, aRot.cols[i], centerOffset, AxisKind::FaceA, i, 0, faceA))
+            if (AreAxisSeparated(aRot, bRot, aHalf, bHalf, aRot.cols[i], centerOffset, AxisKind::FaceA, i, 0, faceA))
                 return false;
         }
-
+        
+        // B axes: 3 checks
         for (std::size_t i = 0; i < 3; ++i)
         {
-            if (!Test(aRot, bRot, aColl, bColl, bRot.cols[i], centerOffset, AxisKind::FaceA, i, 0, faceB))
+            if (AreAxisSeparated(aRot, bRot, aHalf, bHalf, bRot.cols[i], centerOffset, AxisKind::FaceB, i, 0, faceB))
                 return false;
         }
-
+        // A-B axes cross products: 9 checks
         for (std::size_t i = 0; i < 3; ++i)
         {
             for (std::size_t j = 0; j < 3; ++j)
             {
-                if (!Test(aRot, bRot, aColl, bColl, Cross(aRot.cols[i], bRot.cols[j]), centerOffset, AxisKind::Edge, i, j, edge))
+                if (AreAxisSeparated(aRot, bRot, aHalf, bHalf, Cross(aRot.cols[i], bRot.cols[j]), centerOffset, AxisKind::Edge, i, j, edge))
                     return false;
             }
         }
 
-        // Bias: a parita' (quasi) di penetrazione preferisci faccia ad edge, e A a B.
-        // Evita che il tipo di contatto cambi da un frame all'altro (jitter).
-        constexpr Real kRel = Real(0.95);
-        constexpr Real kAbs = Real(0.001); // kAbs in unita' del mondo (meters)
-
-        best = faceA;
-        if (faceB.penetration < kRel * best.penetration - kAbs)
-            best = faceB;
-        if (edge.penetration < kRel * best.penetration - kAbs)
-            best = edge;
+        best = BestFit(faceA, faceB, edge);
         return true;
     }
 
     inline void FaceContacts(
         const Transform &refTr, // reference
         const Transform &incTr, // incident
-        const Collider &refColl,
-        const Collider &incColl,
+        const Vec3 &refHalf,
+        const Vec3 &incHalf,
         const Mat3 &refRot,
         const Mat3 &incRot,
         std::size_t refAxis, 
         const Vec3& refNormal, // refNormal: normal axis from the reference face, towards the incident box.
-        Manifold& m) {
+        ContactData& contactData) {
         
         // Finding the Incident Face means finding is the face whose normal maximizes the dot product (i.e the. cosine) with refNormal.
         std::size_t  incNormalAxis = 0;
@@ -276,11 +288,11 @@ namespace phys
             }
         }
         const Real sign  = Dot(incRot.cols[incNormalAxis], refNormal) > Real(0.0) ? Real(-1.0) : Real(1.0);
-        const Vec3  fc = incTr.pos + incRot.cols[incNormalAxis] * (sign * incColl.halfExtents[incNormalAxis]);
+        const Vec3  fc = incTr.pos + incRot.cols[incNormalAxis] * (sign * incHalf[incNormalAxis]);
         std::size_t   u = (incNormalAxis + 1) % 3;
         std::size_t   w = (incNormalAxis + 2) % 3;
-        const Vec3  eu = incRot.cols[u] * incColl.halfExtents[u];
-        const Vec3  ew = incRot.cols[w] * incColl.halfExtents[w];
+        const Vec3  eu = incRot.cols[u] * incHalf[u];
+        const Vec3  ew = incRot.cols[w] * incHalf[w];
 
         Polygon poly;
         poly.push(fc + eu + ew);
@@ -293,23 +305,23 @@ namespace phys
             std::size_t  t = (refAxis + k) % 3;
             const Vec3& n = refRot.cols[t];
             const Real c = Dot(n, refTr.pos);
-            poly = Clip(poly, n, c + refColl.halfExtents[t]);
-            poly = Clip(poly, -n, -c + refColl.halfExtents[t]);
+            poly = Clip(poly, n, c + refHalf[t]);
+            poly = Clip(poly, -n, -c + refHalf[t]);
         }
 
         // Only keeps the contacts related to the ref face
-        const Real refOffset = Dot(refNormal, refTr.pos) + refColl.halfExtents[refAxis];
+        const Real refOffset = Dot(refNormal, refTr.pos) + refHalf[refAxis];
         for (std::size_t k = 0; k < poly.count; ++k) {
             const Real depth = refOffset - Dot(refNormal, poly.vertex[k]);
             if (depth >= Real(0.0))
-                m.contacts[m.count++] = {poly.vertex[k] + refNormal * (Real(0.5) * depth), depth}; // a meta' tra le superfici
+                contactData.contacts[contactData.count++] = {poly.vertex[k] + refNormal * (Real(0.5) * depth), depth}; // a meta' tra le superfici
         }
     }
 
     // The farthest center of the edge parallel to axis[edgeAxis] along dir
     constexpr Vec3 SupportEdgeCenter(
         const Transform& b, 
-        const Collider& bColl, 
+        const Vec3& bHalf, 
         const Mat3& Rot, 
         std::size_t edgeAxis, 
         const Vec3& dir) {
@@ -319,7 +331,7 @@ namespace phys
         for (std::size_t k = 0; k < 3; ++k){
             if (k != edgeAxis){
                 Real dot = Dot(Rot.cols[k], dir);
-                Real offset = (dot > Real(0.0) ? bColl.halfExtents[k] : - bColl.halfExtents[k]);
+                Real offset = (dot > Real(0.0) ? bHalf[k] : - bHalf[k]);
                 p+= Rot.cols[k] * offset;
             }
         }
@@ -328,16 +340,16 @@ namespace phys
 
     inline void EdgeContact(
         const Transform& aTr, 
-        const Collider& aColl, 
+        const Vec3& aHalf, 
         const Transform& bTr, 
-        const Collider& bColl,
+        const Vec3& bHalf,
         const Mat3& aRot,
         const Mat3& bRot,
         const SatResult& r, 
-        Manifold& m) {
+        ContactData& m) {
         
-        const Vec3 sec1 = SupportEdgeCenter(aTr, aColl, aRot, r.i, r.normal);
-        const Vec3 sec2 = SupportEdgeCenter(bTr, bColl, bRot, r.j, -r.normal);
+        const Vec3 sec1 = SupportEdgeCenter(aTr, aHalf, aRot, r.i, r.normal);
+        const Vec3 sec2 = SupportEdgeCenter(bTr, bHalf, bRot, r.j, -r.normal);
         
         const Vec3 &dir1 = aRot.cols[r.i];
         const Vec3 &dir2 = bRot.cols[r.j];
@@ -356,36 +368,36 @@ namespace phys
     inline bool Collide(
         const Transform &aTr,
         const Transform &bTr,
-        const Collider &aColl,
-        const Collider &bColl,
-        Manifold &m)
+        const Vec3 &aHalf,
+        const Vec3 &bHalf,
+        ContactData &contactData)
     {
         SatResult satRes;
         
         Mat3 aMat3Rot = aTr.rot.ToMat3();
         Mat3 bMat3Rot = bTr.rot.ToMat3();
         
-        if (!Sat(aTr, bTr, aColl, bColl, aMat3Rot, bMat3Rot, satRes))
+        if (!Sat(aTr, bTr, aHalf, bHalf, aMat3Rot, bMat3Rot, satRes))
         {
             return false;
         }
 
-        m.normal = satRes.normal;
+        contactData.normal = satRes.normal;
 
         switch (satRes.kind)
         {
         case AxisKind::FaceA:
-            FaceContacts(aTr, bTr, aColl, bColl, aMat3Rot, bMat3Rot, satRes.i, satRes.normal, m);
+            FaceContacts(aTr, bTr, aHalf, bHalf, aMat3Rot, bMat3Rot, satRes.i, satRes.normal, contactData);
             break;
         case AxisKind::FaceB:
-            FaceContacts(bTr, aTr, bColl, aColl, bMat3Rot, aMat3Rot, satRes.i, -satRes.normal, m);
+            FaceContacts(bTr, aTr, bHalf, aHalf, bMat3Rot, aMat3Rot, satRes.i, -satRes.normal, contactData);
             break;
         case AxisKind::Edge:
-            EdgeContact(aTr, aColl, bTr, bColl, aMat3Rot, bMat3Rot, satRes, m);
+            EdgeContact(aTr, aHalf, bTr, bHalf, aMat3Rot, bMat3Rot, satRes, contactData);
             break;
         }
 
-        if (m.count == 0)
+        if (contactData.count == 0)
         {
             return false;
         }
