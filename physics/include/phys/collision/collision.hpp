@@ -158,23 +158,22 @@ namespace phys
         return out;
     }
 
-    constexpr Real ProjectedRadius(
-        const Transform &t,
-        const Collider &c,
-        const Vec3 &n)
+    /* Projects a box objext onto a specified axis */
+    inline Real ProjectedRadius(
+        const Mat3 &R,
+        const Collider &C,
+        const Vec3 &N)
     {
-        Mat3 R = t.rot.ToMat3(); // transform's  matrix rotation
-
         // Dot(rotation axis, n) is the cosin between the 2 axes
-        return c.halfExtents.x * std::abs(Dot(R.cols[0], n)) +
-               c.halfExtents.y * std::abs(Dot(R.cols[1], n)) +
-               c.halfExtents.z * std::abs(Dot(R.cols[2], n));
+        return C.halfExtents.x * std::abs(Dot(R.cols[0], N)) +
+               C.halfExtents.y * std::abs(Dot(R.cols[1], N)) +
+               C.halfExtents.z * std::abs(Dot(R.cols[2], N));
     }
 
     // Ritorna false se l'asse separa i due box.
     constexpr bool Test(
-        const Transform &aTr,
-        const Transform &bTr,
+        const Mat3 &aRot,
+        const Mat3 &bRot,
         const Collider &aColl,
         const Collider &bColl,
         Vec3 axis,
@@ -189,8 +188,8 @@ namespace phys
 
         axis = axis * (Real(1.0) / std::sqrt(len2));
         const Real dist = Dot(offset, axis);
-        Real aProjRadius = ProjectedRadius(aTr, aColl, axis);
-        Real bProjRadius = ProjectedRadius(bTr, bColl, axis);
+        Real aProjRadius = ProjectedRadius(aRot, aColl, axis);
+        Real bProjRadius = ProjectedRadius(bRot, bColl, axis);
         const Real pn = aProjRadius + bProjRadius - std::abs(dist);
 
         if (pn < Real(0.0))
@@ -209,6 +208,8 @@ namespace phys
         const Transform &bTr,
         const Collider &aColl,
         const Collider &bColl,
+        const Mat3 &aRot,
+        const Mat3 &bRot,
         SatResult &best)
     {
         const Vec3 centerOffset = bTr.pos - aTr.pos;
@@ -217,19 +218,16 @@ namespace phys
         SatResult faceB;
         SatResult edge;
 
-        Mat3 aRot = aTr.rot.ToMat3();
-        Mat3 bRot = aTr.rot.ToMat3();
-
         // SAT
         for (std::size_t i = 0; i < 3; ++i)
         {
-            if (!Test(aTr, bTr, aColl, bColl, aRot.cols[i], centerOffset, AxisKind::FaceA, i, 0, faceA))
+            if (!Test(aRot, bRot, aColl, bColl, aRot.cols[i], centerOffset, AxisKind::FaceA, i, 0, faceA))
                 return false;
         }
 
         for (std::size_t i = 0; i < 3; ++i)
         {
-            if (!Test(aTr, bTr, aColl, bColl, bRot.cols[i], centerOffset, AxisKind::FaceA, i, 0, faceB))
+            if (!Test(aRot, bRot, aColl, bColl, bRot.cols[i], centerOffset, AxisKind::FaceA, i, 0, faceB))
                 return false;
         }
 
@@ -237,7 +235,7 @@ namespace phys
         {
             for (std::size_t j = 0; j < 3; ++j)
             {
-                if (!Test(aTr, bTr, aColl, bColl, Cross(aRot.cols[i], bRot.cols[j]), centerOffset, AxisKind::Edge, i, j, edge))
+                if (!Test(aRot, bRot, aColl, bColl, Cross(aRot.cols[i], bRot.cols[j]), centerOffset, AxisKind::Edge, i, j, edge))
                     return false;
             }
         }
@@ -260,6 +258,8 @@ namespace phys
         const Transform &incTr, // incident
         const Collider &refColl,
         const Collider &incColl,
+        const Mat3 &refRot,
+        const Mat3 &incRot,
         std::size_t refAxis, 
         const Vec3& refNormal, // refNormal: normal axis from the reference face, towards the incident box.
         Manifold& m) {
@@ -267,7 +267,6 @@ namespace phys
         // Finding the Incident Face means finding is the face whose normal maximizes the dot product (i.e the. cosine) with refNormal.
         std::size_t  incNormalAxis = 0;
         Real maxDotProduct = Real(-1.0);
-        Mat3 incRot = incTr.rot.ToMat3();
         
         for (std::size_t k = 0; k < 3; ++k) {    
             const Real current = std::abs(Dot(incRot.cols[k], refNormal));
@@ -290,7 +289,6 @@ namespace phys
         poly.push(fc + eu - ew);
 
         // Taglia contro i 4 piani laterali della faccia di riferimento.
-        Mat3 refRot = refTr.rot.ToMat3();
         for (std::size_t k = 1; k <= 2; ++k) {
             std::size_t  t = (refAxis + k) % 3;
             const Vec3& n = refRot.cols[t];
@@ -312,17 +310,17 @@ namespace phys
     constexpr Vec3 SupportEdgeCenter(
         const Transform& b, 
         const Collider& bColl, 
+        const Mat3& Rot, 
         std::size_t edgeAxis, 
         const Vec3& dir) {
         
-        Mat3 R = b.rot.ToMat3();
         Vec3 p = b.pos;
 
         for (std::size_t k = 0; k < 3; ++k){
             if (k != edgeAxis){
-                Real dot = Dot(R.cols[k], dir);
+                Real dot = Dot(Rot.cols[k], dir);
                 Real offset = (dot > Real(0.0) ? bColl.halfExtents[k] : - bColl.halfExtents[k]);
-                p+= R.cols[k] * offset;
+                p+= Rot.cols[k] * offset;
             }
         }
         return p;
@@ -332,15 +330,15 @@ namespace phys
         const Transform& aTr, 
         const Collider& aColl, 
         const Transform& bTr, 
-        const Collider& bColl, 
+        const Collider& bColl,
+        const Mat3& aRot,
+        const Mat3& bRot,
         const SatResult& r, 
         Manifold& m) {
         
-        const Vec3 sec1 = SupportEdgeCenter(aTr, aColl, r.i, r.normal);
-        const Vec3 sec2 = SupportEdgeCenter(bTr, bColl, r.j, -r.normal);
+        const Vec3 sec1 = SupportEdgeCenter(aTr, aColl, aRot, r.i, r.normal);
+        const Vec3 sec2 = SupportEdgeCenter(bTr, bColl, bRot, r.j, -r.normal);
         
-        Mat3 aRot = aTr.rot.ToMat3();
-        Mat3 bRot = bTr.rot.ToMat3();
         const Vec3 &dir1 = aRot.cols[r.i];
         const Vec3 &dir2 = bRot.cols[r.j];
 
@@ -363,7 +361,11 @@ namespace phys
         Manifold &m)
     {
         SatResult satRes;
-        if (!Sat(aTr, bTr, aColl, bColl, satRes))
+        
+        Mat3 aMat3Rot = aTr.rot.ToMat3();
+        Mat3 bMat3Rot = bTr.rot.ToMat3();
+        
+        if (!Sat(aTr, bTr, aColl, bColl, aMat3Rot, bMat3Rot, satRes))
         {
             return false;
         }
@@ -373,13 +375,13 @@ namespace phys
         switch (satRes.kind)
         {
         case AxisKind::FaceA:
-            FaceContacts(aTr, bTr, aColl, bColl, satRes.i, satRes.normal, m);
+            FaceContacts(aTr, bTr, aColl, bColl, aMat3Rot, bMat3Rot, satRes.i, satRes.normal, m);
             break;
         case AxisKind::FaceB:
-            FaceContacts(bTr, aTr, bColl, aColl, satRes.i, -satRes.normal, m);
+            FaceContacts(bTr, aTr, bColl, aColl, bMat3Rot, aMat3Rot, satRes.i, -satRes.normal, m);
             break;
         case AxisKind::Edge:
-            EdgeContact(aTr, aColl, bTr, bColl, satRes, m);
+            EdgeContact(aTr, aColl, bTr, bColl, aMat3Rot, bMat3Rot, satRes, m);
             break;
         }
 
